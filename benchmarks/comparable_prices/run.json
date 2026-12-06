@@ -1,0 +1,17 @@
+{
+  "seed": 42,
+  "train_rows": 7323,
+  "test_rows": 1950,
+  "price_threshold_billion_vnd": 65.0,
+  "minimum_area_m2": 10.0,
+  "maximum_area_ratio": 2.0,
+  "min_comparables": 3,
+  "max_comparables": 12,
+  "test_comparable_scopes": {
+    "ward": 1101,
+    "district": 767,
+    "province": 50,
+    "none": 24,
+    "street": 8
+  }
+}

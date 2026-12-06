@@ -1,0 +1,7 @@
+partition,model,segment,rows,mae,rmse,r2,mean_error,comparable_coverage_rows
+test,CatBoost,all,1950,10.39396733,34.62331848,0.52652370,-1.48246307,1926
+test,CatBoost + comparable prices,all,1950,10.36758069,34.52997614,0.52907319,-1.61589930,1926
+test,CatBoost,price_gt_65,149,62.73035306,119.66156642,0.12221389,-39.60761699,135
+test,CatBoost + comparable prices,price_gt_65,149,64.14726792,118.51576430,0.13894364,-43.49748104,135
+test,CatBoost,price_le_65,1801,6.06408312,10.64533418,0.43573785,1.67170014,1791
+test,CatBoost + comparable prices,price_le_65,1801,5.91828952,11.35394345,0.35811715,1.84904000,1791
