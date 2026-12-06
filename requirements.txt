@@ -2,12 +2,8 @@ streamlit==1.41.1
 numpy==1.26.4
 pandas==2.2.3
 scipy==1.13.1
-joblib==1.4.2
 scikit-learn==1.4.2
-xgboost==2.0.3
 catboost==1.2.8
-lightgbm==4.6.0
-matplotlib==3.11.2
 ipykernel
 nbclient
 beautifulsoup4>=4.12,<5

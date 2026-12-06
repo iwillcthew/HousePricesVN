@@ -1,81 +1,78 @@
+import pandas as pd
 import streamlit as st
-import numpy as np
-import Ulity as ult
 
-st.title('HOUSE PRICE PREDICTION APPLICATION')
-vung = st.sidebar.selectbox('Select region',['Việt Nam','Hà Nội','TP Hồ Chí Minh'])
-setting = st.sidebar.radio('Select treatment option', [1, 2, 3, 4], format_func=lambda value: f'Alternative {value}')
-if vung == 'Việt Nam':
-    model = 'CatBoost Regression'
-elif vung == 'Hà Nội' and setting != 2:
-    model = 'XGBoost Regression'
-else:
-    model = 'Random Forest Regression'
-st.sidebar.selectbox('Regression model', [model])
-button = st.sidebar.button('Prediction')
+from src.house_price_model import (
+    ADDRESS, AREA, BEDROOMS, DENSITY, DIRECTION, DISTRICT, FLOORS, GRDP, LEGAL,
+    PROPERTY_TYPE, PROVINCE, ROAD, TARGET, WARD, listing_wards, load_model, model_features, read_listings,
+)
 
-col1, col2, col3 = st.columns(3)
-with col1:
-    loaibds = st.selectbox('Type of real estate',['Nhà liền kề, biệt thự','Nhà mặt tiền','Nhà trong hẻm'])#Loại bất động sản'
-    loaibds_value = ['Nhà liền kề, biệt thự', 'Nhà mặt tiền', 'Nhà trong hẻm'].index(loaibds)
-with col2:
-    huong = st.selectbox('The direction of the house',['Bắc','Nam','Tây','Tây Bắc','Tây Nam','Đông','Đông Bắc','Đông Nam'])
-    huong_value = ['Bắc','Nam','Tây','Tây Bắc','Tây Nam','Đông','Đông Bắc','Đông Nam'].index(huong)
-with col3:
-    phaply = st.selectbox('Juridical',['Không','Có'])
-    phaply_value=['Không','Có'].index(phaply)
-
-province_codes = {
-    'Bà Rịa – Vũng Tàu': 0, 'Bắc Ninh': 1, 'Cần Thơ': 2, 'Hà Nội': 3,
-    'Hải Phòng': 4, 'Khánh Hòa': 5, 'Lâm Đồng': 6, 'TP Hồ Chí Minh': 7,
-    'Đà Nẵng': 8, 'Đồng Nai': 9,
+PROVINCES = {
+    "Hà Nội": 3, "TP Hồ Chí Minh": 7, "Đà Nẵng": 8, "Hải Phòng": 4, "Cần Thơ": 2,
+    "Bà Rịa – Vũng Tàu": 0, "Bắc Ninh": 1, "Khánh Hòa": 5, "Lâm Đồng": 6, "Đồng Nai": 9,
 }
+PROPERTY_TYPES = {"Biệt thự, nhà liền kề": 0, "Nhà mặt tiền": 1, "Nhà trong hẻm": 2}
+DIRECTIONS = ["Bắc", "Nam", "Tây", "Tây Bắc", "Tây Nam", "Đông", "Đông Bắc", "Đông Nam"]
 
-diachi1, diachi2=st.columns(2)
-diachi3,diachi4=st.columns(2)
-with diachi1:
-    cities = list(ult.city_districts) if vung == 'Việt Nam' else [vung]
-    tinhthanhpho = st.selectbox('Province/City', cities)
-    tinhthanhpho_value = province_codes[tinhthanhpho]
 
-if tinhthanhpho in ult.city_districts:
-    with diachi2:
-        quanhuyen = st.selectbox('District', list(ult.city_districts[tinhthanhpho].keys()))
+@st.cache_resource
+def prediction_model():
+    return load_model()
 
-if quanhuyen in ult.city_districts[tinhthanhpho]:
-    with diachi3:
-        xaphuong = st.selectbox('Wards', ult.city_districts[tinhthanhpho][quanhuyen])
-with diachi4:diachi = st.text_input('Street')
 
-col4,col5 = st.columns(2)
-with col4:
-    matdodanso=ult.Find_Density(quanhuyen,tinhthanhpho)
-    st.number_input('Population density (dataset value)', value=matdodanso, disabled=True)
-with col5:
-    gdp=ult.Find_GDPD(tinhthanhpho)
-    st.number_input('GRDP (%)', value=gdp, disabled=True)
-col6, col7, col8,col9 = st.columns(4)
-with col6:
-    dgtrcnha=st.number_input('Road in front of house(m)',step=1)
-with col7:
-    solau=st.number_input('Number of floors',step=1)
-with col8:
-    sophgngu=st.number_input('Number of bedroom',step=1)
-with col9:
-    dientich=st.number_input('Acreage/Area(m2)',step=1)
+@st.cache_data
+def listing_reference():
+    listings = read_listings()
+    locations = listings.assign(**{WARD: listing_wards(listings[ADDRESS])})
+    locations = locations[[PROVINCE, DISTRICT, WARD, DENSITY, GRDP]].drop_duplicates()
+    regional_prices = listings.groupby([PROVINCE, PROPERTY_TYPE])[TARGET].mean()
+    national_prices = listings.groupby(PROPERTY_TYPE)[TARGET].mean()
+    return locations, regional_prices, national_prices
 
-if button:
-    if dientich <= 0 or solau <= 0:
-        st.warning('Enter a positive area and number of floors.')
-    elif matdodanso is None or gdp is None:
-        st.warning('Population density or GRDP is unavailable for this location.')
+
+locations, regional_prices, national_prices = listing_reference()
+
+st.title("Dự đoán giá nhà tại Việt Nam")
+
+location_columns = st.columns(3)
+city = location_columns[0].selectbox("Tỉnh / Thành phố", list(PROVINCES))
+province = PROVINCES[city]
+city_locations = locations.loc[locations[PROVINCE].eq(province)]
+district = location_columns[1].selectbox("Quận / Huyện", sorted(city_locations[DISTRICT].unique()))
+district_locations = city_locations.loc[city_locations[DISTRICT].eq(district)]
+ward = location_columns[2].selectbox(
+    "Phường / Xã", sorted(district_locations[WARD].dropna().unique()),
+    index=None, placeholder="Chưa chọn",
+    format_func=lambda name: name.title(),
+)
+location = district_locations.iloc[0]
+
+with st.form("house"):
+    property_columns = st.columns(3)
+    property_type = PROPERTY_TYPES[property_columns[0].selectbox("Loại nhà", list(PROPERTY_TYPES))]
+    direction = property_columns[1].selectbox("Hướng nhà", DIRECTIONS, index=None, placeholder="Chưa rõ")
+    legal = int(property_columns[2].selectbox("Có giấy tờ hợp lệ", ["Không", "Có"]) == "Có")
+
+    dimensions = st.columns(4)
+    road = dimensions[0].number_input("Đường trước nhà (m)", min_value=0.0, step=0.5)
+    floors = dimensions[1].number_input("Số lầu", min_value=1, step=1)
+    bedrooms = dimensions[2].number_input("Số phòng ngủ", min_value=0, step=1)
+    area = dimensions[3].number_input(
+        "Diện tích (m²)", min_value=0.0, step=1.0, help="Ví dụ, nhập 1077 cho một nghìn không trăm bảy mươi bảy mét vuông.",
+    )
+    submitted = st.form_submit_button("Dự đoán giá")
+
+if submitted:
+    if area <= 0:
+        st.warning("Nhập diện tích lớn hơn 0.")
     else:
-        record = [dgtrcnha, loaibds_value, phaply_value, solau, sophgngu, dientich,
-                  tinhthanhpho_value, matdodanso, gdp]
-        if setting != 1:
-            # Regional settings 3 and 4 include '_' between Tây Nam and Đông.
-            if vung != 'Việt Nam' and setting in (3, 4) and huong_value >= 5:
-                huong_value += 1
-            record.insert(0, huong_value)
-        predict = ult.Prediction(np.array([record]), vung, setting)
-        ult.Show_answer(predict,loaibds_value)
+        record = pd.DataFrame([{
+            DIRECTION: direction, ROAD: road, PROPERTY_TYPE: property_type, LEGAL: legal,
+            FLOORS: floors, BEDROOMS: bedrooms, AREA: area, PROVINCE: province,
+            DENSITY: location[DENSITY], GRDP: location[GRDP], DISTRICT: district, WARD: ward,
+        }])
+        prediction = float(prediction_model().predict(model_features(record))[0])
+        st.metric("Giá dự đoán", f"{prediction:,.2f} tỷ đồng")
+        with st.expander("Giá rao trung bình của cùng loại nhà trong dữ liệu"):
+            st.write(f"Toàn quốc · {national_prices.loc[property_type]:,.2f} tỷ đồng")
+            for name in ("Hà Nội", "TP Hồ Chí Minh"):
+                st.write(f"{name} · {regional_prices.loc[PROVINCES[name], property_type]:,.2f} tỷ đồng")
